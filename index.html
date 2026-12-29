@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light" data-color-mode="us">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>策略周報模擬盤 | 全球股市及 ETF 多空投資回報追蹤</title>
+  <meta name="description" content="專為策略周報打造的全球股市及 ETF 模擬盤交易系統，支援做多及做空、自動接駁 Yahoo Finance 與 TradingView 最新報價、完整記錄買入賣出價並追蹤投資回報。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Cpolyline points='25 10 16.5 18.5 11.5 13.5 6 20' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpolyline points='19 10 25 10 25 16' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+
+  <!-- Fonts: Plus Jakarta Sans, Noto Sans TC, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js for Equity Curve & Allocation -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+            <polyline points="16 7 22 7 22 13"></polyline>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">策略周報模擬盤</h1>
+          <span class="brand-sub">Global Equity &amp; ETF Long/Short Tracker</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="主要分頁">
+        <button class="nav-tab active" data-tab="overview" id="tab-overview">組合總覽</button>
+        <button class="nav-tab" data-tab="trade" id="tab-trade">模擬下單 &amp; 圖表</button>
+        <button class="nav-tab" data-tab="ledger" id="tab-ledger">交易紀錄</button>
+        <button class="nav-tab" data-tab="weekly" id="tab-weekly">策略周報</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <div class="market-status" id="market-status" title="最後更新報價時間">
+          <span class="status-dot" id="quote-status-dot"></span>
+          <span id="quote-status-text">準備就緒</span>
+        </div>
+
+        <button class="btn btn-secondary btn-sm" id="btn-refresh-quotes" title="立即從 Yahoo Finance 更新所有持倉最新報價">
+          <svg class="icon-spin-target" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+            <path d="M16 16h5v5"></path>
+          </svg>
+          <span>更新報價</span>
+        </button>
+
+        <select class="select-compact" id="base-currency-select" aria-label="結算貨幣" title="組合結算貨幣">
+          <option value="USD">USD ($)</option>
+          <option value="HKD">HKD (HK$)</option>
+          <option value="CNY">CNY (¥)</option>
+          <option value="TWD">TWD (NT$)</option>
+        </select>
+
+        <button class="btn-icon" id="btn-color-mode" title="切換漲跌配色（綠升紅跌 / 紅升綠跌）" aria-label="切換漲跌配色">
+          <span id="color-mode-label">綠升</span>
+        </button>
+
+        <button class="btn-icon" id="btn-theme-toggle" title="切換淺色/深色模式" aria-label="切換主題">
+          <svg id="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+            <circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg id="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+
+        <button class="btn-icon" id="btn-open-settings" title="設定、備份與重置" aria-label="開啟設定">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Demo Banner (hidden once user starts fresh or dismisses) -->
+  <div class="demo-banner" id="demo-banner" style="display:none;">
+    <div class="demo-banner-inner">
+      <span>目前顯示為<strong>範例策略模擬盤</strong>（包含美股、港股 ETF 及做空倉位），方便你預覽功能。</span>
+      <div class="demo-banner-actions">
+        <button class="btn btn-primary btn-xs" id="btn-start-fresh-banner">清空並建立我的組合</button>
+        <button class="btn btn-ghost btn-xs" id="btn-dismiss-banner">保留範例繼續試用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="main-container">
+    <!-- Persistent Portfolio KPI Summary Strip -->
+    <section class="kpi-strip" aria-label="投資組合核心指標">
+      <div class="kpi-card kpi-primary">
+        <div class="kpi-label">總資產淨值 (NAV)</div>
+        <div class="kpi-value mono" id="kpi-nav">$0.00</div>
+        <div class="kpi-sub mono" id="kpi-initial-capital">初始資金: $100,000.00</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">累計總回報</div>
+        <div class="kpi-value mono" id="kpi-total-return-pct">0.00%</div>
+        <div class="kpi-sub mono" id="kpi-total-return-amt">$0.00</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">未實現損益 (浮盈虧)</div>
+        <div class="kpi-value mono" id="kpi-unrealized-pnl">$0.00</div>
+        <div class="kpi-sub mono" id="kpi-realized-pnl">已實現: $0.00</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">多空敞口 (Long / Short)</div>
+        <div class="kpi-value mono" id="kpi-net-exposure">淨敞口 0.0%</div>
+        <div class="kpi-sub mono" id="kpi-gross-exposure">多 0% · 空 0%</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">可用現金 / 保證金</div>
+        <div class="kpi-value mono" id="kpi-cash">$0.00</div>
+        <div class="kpi-sub mono" id="kpi-cash-pct">現金比例 0.0%</div>
+      </div>
+    </section>
+
+    <!-- TAB 1: OVERVIEW -->
+    <section class="tab-panel active" id="panel-overview">
+      <div class="overview-grid">
+        <!-- Left: Equity Curve Chart -->
+        <div class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">策略組合淨值走勢</h2>
+              <p class="card-desc">追蹤周報快照與最新即時估值回報曲線</p>
+            </div>
+            <div class="card-actions">
+              <button class="btn btn-secondary btn-xs" id="btn-quick-snapshot">+ 記錄今日/本周淨值</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="equity-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Right: Exposure & Market Allocation -->
+        <div class="card allocation-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">倉位結構與市場分佈</h2>
+              <p class="card-desc">全球市場與多空配置比例</p>
+            </div>
+          </div>
+          <div class="exposure-bars" id="exposure-bars">
+            <!-- Populated by JS -->
+          </div>
+          <div class="donut-wrap">
+            <canvas id="allocation-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Open Positions Table -->
+      <div class="card positions-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">目前持倉明細 <span class="count-badge" id="positions-count">0</span></h2>
+            <p class="card-desc">支援全球股市與 ETF 做多/做空，點擊現價可手動修正，點擊代碼可查看 TradingView 圖表</p>
+          </div>
+          <div class="card-actions">
+            <div class="filter-pills" id="position-filter-pills">
+              <button class="pill active" data-filter="ALL">全部</button>
+              <button class="pill" data-filter="LONG">做多 (Long)</button>
+              <button class="pill" data-filter="SHORT">做空 (Short)</button>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btn-goto-trade">+ 新增模擬交易</button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="data-table" id="positions-table">
+            <thead>
+              <tr>
+                <th>方向</th>
+                <th>代碼 / 名稱</th>
+                <th>市場</th>
+                <th class="num">持倉股數</th>
+                <th class="num">開倉均價</th>
+                <th class="num">最新市價</th>
+                <th class="num">今日漲跌</th>
+                <th class="num">市值 (結算幣)</th>
+                <th class="num">未實現損益</th>
+                <th class="num">回報率</th>
+                <th>外部行情</th>
+                <th class="actions-col">操作</th>
+              </tr>
+            </thead>
+            <tbody id="positions-tbody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="positions-empty" style="display:none;">
+          <p>目前沒有任何未平倉部位。</p>
+          <button class="btn btn-primary btn-sm" id="btn-empty-trade">立即記錄第一筆模擬買賣</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TRADE & LIVE CHART -->
+    <section class="tab-panel" id="panel-trade">
+      <div class="trade-layout">
+        <!-- Left: Order Ticket -->
+        <div class="card order-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">模擬盤下單 / 記錄成交</h2>
+              <p class="card-desc">自動擷取 Yahoo Finance 最新報價，亦可自訂成交價</p>
+            </div>
+          </div>
+
+          <form id="trade-form" class="order-form">
+            <!-- Action Selector -->
+            <div class="form-group">
+              <label class="form-label">交易方向</label>
+              <div class="action-grid" role="radiogroup" aria-label="交易方向">
+                <label class="action-option">
+                  <input type="radio" name="tradeAction" value="BUY_LONG" checked />
+                  <span class="action-box action-long">
+                    <strong>買入開多</strong>
+                    <small>Buy Long</small>
+                  </span>
+                </label>
+                <label class="action-option">
+                  <input type="radio" name="tradeAction" value="SELL_LONG" />
+                  <span class="action-box action-close-long">
+                    <strong>賣出平多</strong>
+                    <small>Sell Long</small>
+                  </span>
+                </label>
+                <label class="action-option">
+                  <input type="radio" name="tradeAction" value="SELL_SHORT" />
+                  <span class="action-box action-short">
+                    <strong>沽空開倉</strong>
+                    <small>Sell Short</small>
+                  </span>
+                </label>
+                <label class="action-option">
+                  <input type="radio" name="tradeAction" value="BUY_COVER" />
+                  <span class="action-box action-cover">
+                    <strong>買回平空</strong>
+                    <small>Buy to Cover</small>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Symbol Input + Live Quote Fetch -->
+            <div class="form-group">
+              <label class="form-label" for="input-symbol">
+                股票 / ETF 代碼
+                <span class="label-hint">美股 NVDA、港股 0700.HK、日股 7203.T、台股 2330.TW</span>
+              </label>
+              <div class="input-with-btn">
+                <input type="text" id="input-symbol" class="form-input mono" placeholder="例如: NVDA, SPY, 0700.HK, 2800.HK" autocomplete="off" required />
+                <button type="button" class="btn btn-secondary" id="btn-fetch-single">查價</button>
+              </div>
+              <div class="quick-tickers" id="quick-tickers">
+                <button type="button" class="ticker-chip" data-symbol="NVDA">NVDA</button>
+                <button type="button" class="ticker-chip" data-symbol="SPY">SPY</button>
+                <button type="button" class="ticker-chip" data-symbol="QQQ">QQQ</button>
+                <button type="button" class="ticker-chip" data-symbol="0700.HK">0700.HK</button>
+                <button type="button" class="ticker-chip" data-symbol="2800.HK">2800.HK</button>
+                <button type="button" class="ticker-chip" data-symbol="9988.HK">9988.HK</button>
+                <button type="button" class="ticker-chip" data-symbol="TSLA">TSLA</button>
+                <button type="button" class="ticker-chip" data-symbol="GLD">GLD</button>
+                <button type="button" class="ticker-chip" data-symbol="7203.T">7203.T</button>
+                <button type="button" class="ticker-chip" data-symbol="2330.TW">2330.TW</button>
+              </div>
+            </div>
+
+            <!-- Live Quote Preview Box -->
+            <div class="quote-preview" id="quote-preview">
+              <div class="quote-preview-left">
+                <span class="quote-name" id="preview-name">輸入代碼並點擊「查價」獲取最新報價</span>
+                <span class="quote-meta" id="preview-meta">支援 Yahoo Finance / TradingView / Google Finance / Futu</span>
+              </div>
+              <div class="quote-preview-right">
+                <span class="quote-price mono" id="preview-price">--</span>
+                <span class="quote-change mono" id="preview-change"></span>
+              </div>
+            </div>
+
+            <!-- Asset Name & Currency -->
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="input-name">標的名稱（選填）</label>
+                <input type="text" id="input-name" class="form-input" placeholder="自動填入或自訂" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="input-currency">交易貨幣</label>
+                <select id="input-currency" class="form-input">
+                  <option value="USD">USD (美元)</option>
+                  <option value="HKD">HKD (港元)</option>
+                  <option value="JPY">JPY (日圓)</option>
+                  <option value="GBP">GBP (英鎊)</option>
+                  <option value="EUR">EUR (歐元)</option>
+                  <option value="CNY">CNY (人民幣)</option>
+                  <option value="TWD">TWD (新台幣)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Price & Quantity -->
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="input-price">成交價格 (買入/賣出價)</label>
+                <input type="number" id="input-price" class="form-input mono" step="any" min="0.0001" placeholder="0.00" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="input-qty">股數 (Shares)</label>
+                <input type="number" id="input-qty" class="form-input mono" step="any" min="0.0001" placeholder="100" required />
+              </div>
+            </div>
+
+            <!-- Fees & Trade Date -->
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="input-fee">手續費 / 印花稅 (原幣)</label>
+                <input type="number" id="input-fee" class="form-input mono" step="any" min="0" value="0" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="input-date">交易日期時間</label>
+                <input type="datetime-local" id="input-date" class="form-input mono" required />
+              </div>
+            </div>
+
+            <!-- Strategy Tag & Weekly Report Note -->
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="input-tag">策略標籤</label>
+                <input type="text" id="input-tag" class="form-input" placeholder="如：AI主線、對沖做空、高息ETF" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="input-asset-type">資產類別</label>
+                <select id="input-asset-type" class="form-input">
+                  <option value="STOCK">個股 (Stock)</option>
+                  <option value="ETF">ETF</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="input-note">策略周報備註 / 買賣邏輯</label>
+              <textarea id="input-note" class="form-input form-textarea" rows="2" placeholder="記錄此次買入或沽空的理由、目標價或止損位..."></textarea>
+            </div>
+
+            <!-- Order Summary -->
+            <div class="order-summary" id="order-summary">
+              <div class="summary-row">
+                <span>預計成交金額 (原幣)</span>
+                <span class="mono" id="summary-gross-native">--</span>
+              </div>
+              <div class="summary-row">
+                <span>折合結算貨幣</span>
+                <span class="mono" id="summary-gross-base">--</span>
+              </div>
+              <div class="summary-row" id="summary-position-hint-row" style="display:none;">
+                <span>目前持倉參考</span>
+                <span class="mono" id="summary-position-hint">--</span>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" id="btn-submit-trade">確認執行模擬交易</button>
+          </form>
+        </div>
+
+        <!-- Right: TradingView Live Chart & External Data Links -->
+        <div class="card tv-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">TradingView 即時行情圖表</h2>
+              <p class="card-desc" id="tv-current-label">目前顯示：NASDAQ:NVDA</p>
+            </div>
+            <div class="external-links" id="tv-external-links">
+              <!-- Populated by JS with Yahoo Finance, Google Finance, TradingView, Futu links -->
+            </div>
+          </div>
+          <div class="tv-widget-container" id="tv-widget-container">
+            <!-- TradingView Advanced Chart Widget injected here -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: TRADE LEDGER -->
+    <section class="tab-panel" id="panel-ledger">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">完整買賣交易紀錄 <span class="count-badge" id="ledger-count">0</span></h2>
+            <p class="card-desc">完整保存每一筆開倉與平倉的買入價、賣出價、手續費及已實現損益</p>
+          </div>
+          <div class="card-actions">
+            <input type="text" id="ledger-search" class="form-input form-input-sm" placeholder="搜尋代碼、標籤或備註..." />
+            <button class="btn btn-secondary btn-sm" id="btn-export-csv">匯出 CSV</button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="data-table" id="ledger-table">
+            <thead>
+              <tr>
+                <th>日期時間</th>
+                <th>動作</th>
+                <th>代碼 / 名稱</th>
+                <th class="num">成交價</th>
+                <th class="num">股數</th>
+                <th class="num">成交額 (原幣)</th>
+                <th class="num">手續費</th>
+                <th class="num">已實現損益</th>
+                <th>策略標籤 / 備註</th>
+                <th class="actions-col">刪除</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-tbody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="ledger-empty" style="display:none;">
+          <p>尚無交易紀錄。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: STRATEGY WEEKLY REPORT -->
+    <section class="tab-panel" id="panel-weekly">
+      <div class="weekly-grid">
+        <!-- Left: Weekly Report Markdown Generator -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">策略周報一鍵生成器</h2>
+              <p class="card-desc">自動整理最新回報率、多空持倉與買賣價，直接複製貼上到你的周報文章</p>
+            </div>
+            <div class="card-actions">
+              <button class="btn btn-primary btn-sm" id="btn-copy-report">複製周報內容</button>
+            </div>
+          </div>
+
+          <div class="form-row-2" style="margin-bottom: 14px;">
+            <div class="form-group">
+              <label class="form-label" for="report-title-input">周報標題 / 期數</label>
+              <input type="text" id="report-title-input" class="form-input" placeholder="例如：2026年第52期 策略周報模擬盤更新" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="report-commentary">本周市場與策略點評（選填）</label>
+              <input type="text" id="report-commentary" class="form-input" placeholder="簡述本周調倉方向或風險對沖思路..." />
+            </div>
+          </div>
+
+          <pre class="report-preview mono" id="weekly-report-output"></pre>
+        </div>
+
+        <!-- Right: Weekly Snapshots History -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">每周淨值快照紀錄</h2>
+              <p class="card-desc">記錄每期周報發布時的組合淨值，繪製長期回報曲線</p>
+            </div>
+            <div class="card-actions">
+              <button class="btn btn-secondary btn-sm" id="btn-save-snapshot-tab">+ 新增本周快照</button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>日期 / 期數</th>
+                  <th class="num">總淨值</th>
+                  <th class="num">累計回報</th>
+                  <th class="num">單周變動</th>
+                  <th>備註</th>
+                  <th class="actions-col"></th>
+                </tr>
+              </thead>
+              <tbody id="snapshots-tbody">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings & Backup Modal -->
+  <div class="modal-backdrop" id="settings-modal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-labelledby="settings-modal-title">
+      <div class="modal-header">
+        <h2 id="settings-modal-title">組合設定與數據管理</h2>
+        <button class="btn-icon" id="btn-close-settings" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="setting-portfolio-name">組合名稱</label>
+          <input type="text" id="setting-portfolio-name" class="form-input" value="策略周報模擬盤" />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="setting-initial-capital">初始本金 (以目前結算貨幣計)</label>
+            <input type="number" id="setting-initial-capital" class="form-input mono" step="1000" min="100" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="setting-finnhub-key">Finnhub API Key（選填，直連美股即時價）</label>
+            <input type="password" id="setting-finnhub-key" class="form-input mono" placeholder="留空則使用 Yahoo Finance" />
+          </div>
+        </div>
+
+        <div class="modal-divider"></div>
+
+        <div class="settings-section">
+          <h3>數據備份與跨裝置同步</h3>
+          <p class="setting-help">所有紀錄預設儲存在本機瀏覽器。建議定期匯出 JSON 備份檔，以便在手機或另一台電腦匯入。</p>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">匯出 JSON 備份</button>
+            <label class="btn btn-secondary btn-sm" for="input-import-json" style="cursor:pointer;">匯入 JSON 備份</label>
+            <input type="file" id="input-import-json" accept=".json" style="display:none;" />
+          </div>
+        </div>
+
+        <div class="modal-divider"></div>
+
+        <div class="settings-section">
+          <h3>重置組合</h3>
+          <div class="btn-row">
+            <button type="button" class="btn btn-danger btn-sm" id="btn-reset-empty">清空所有交易（重新開始）</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-demo">載入範例組合</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btn-cancel-settings">取消</button>
+        <button type="button" class="btn btn-primary" id="btn-save-settings">儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manual Price Override Modal -->
+  <div class="modal-backdrop" id="price-modal" aria-hidden="true">
+    <div class="modal modal-sm" role="dialog" aria-labelledby="price-modal-title">
+      <div class="modal-header">
+        <h2 id="price-modal-title">手動更新最新市價</h2>
+        <button class="btn-icon" id="btn-close-price-modal" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="setting-help" id="price-modal-desc">如果個別冷門市場報價延遲，可直接輸入來自富途 / Google Finance / TradingView 的最新市價。</p>
+        <div class="form-group">
+          <label class="form-label" for="manual-price-input">最新市價 (<span id="manual-price-currency">USD</span>)</label>
+          <input type="number" id="manual-price-input" class="form-input mono" step="any" min="0.0001" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btn-cancel-price-modal">取消</button>
+        <button type="button" class="btn btn-primary" id="btn-save-manual-price">更新市價</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>策略周報模擬盤 · 報價來源：Yahoo Finance / TradingView / 匯率 Open ER-API（僅供模擬追蹤，不構成投資建議）</span>
+      <span id="fx-rate-footer" class="mono">FX: 載入中...</span>
+    </div>
+  </footer>
+
+  <script src="marketData.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
